@@ -43,6 +43,7 @@ struct Plan {
     Written turns;
     int extracted;
     CubeState after;
+    double effort[4] = {};  // Turned From Each y Hold
 };
 
 static std::unordered_map<uint64_t, std::vector<Written>> table;  // Key : Algs to Insert
@@ -166,12 +167,6 @@ static double effort(const Written& turns, const Orientation& hold) {
     return total;
 }
 
-static double easiest(const Written& turns) {
-    double best = effort(turns, HOLDS[0]);
-    for (int h = 1; h < 4; h++) best = std::min(best, effort(turns, HOLDS[h]));
-    return best;
-}
-
 const int MAX_EXTRACTS = 2;  // Two Stuck Pieces Need at Most Two
 const size_t MAX_PLANS = 3;  // Ways Kept per Pair
 
@@ -212,11 +207,17 @@ static void collect(const CubeState& s, int slot, int depth, const Written& lift
 }
 
 // The few easiest, none when no alg fits
+//
+// Each plan's effort from every hold is worked out here, once, as the planner weighs the
+// same plan from several holds on many branches
 static std::vector<Plan> plansFor(const CubeState& s, int slot) {
     std::vector<Plan> plans;
     collect(s, slot, MAX_EXTRACTS, {}, 0, plans);
     std::vector<std::pair<double, size_t>> order;
-    for (size_t i = 0; i < plans.size(); i++) order.push_back({easiest(plans[i].turns), i});
+    for (size_t i = 0; i < plans.size(); i++) {
+        for (int h = 0; h < 4; h++) plans[i].effort[h] = effort(plans[i].turns, HOLDS[h]);
+        order.push_back({*std::min_element(plans[i].effort, plans[i].effort + 4), i});
+    }
     std::sort(order.begin(), order.end());
     std::vector<Plan> best;
     for (size_t i = 0; i < order.size() && i < MAX_PLANS; i++) best.push_back(plans[order[i].second]);
@@ -286,7 +287,7 @@ struct Planner {
                 for (int h = 0; h < 4; h++) {
                     int turn = (h - hold + 4) % 4;
                     double rotate = turn == 0 ? 0 : turn == 2 ? ROTATION2 : ROTATION;
-                    held[h] = {join + rotate + effort(p.turns, HOLDS[h]), &p, h};
+                    held[h] = {join + rotate + p.effort[h], &p, h};
                 }
                 std::sort(held, held + 4, [](const Option& a, const Option& b) { return a.cost < b.cost; });
                 options.insert(options.end(), held, held + 2);
