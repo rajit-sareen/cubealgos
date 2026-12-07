@@ -18,8 +18,10 @@ export interface Settings {
   hide: boolean;         // No Running Clock
   focus: boolean;        // Panels Fade While Solving
   bare: boolean;         // Focus Mode: Clock and Scramble Only
+  crossHint: boolean;    // Optimal Cross Under the Scramble
 }
-const DEFAULTS: Settings = { inspection: false, holdMs: 300, splits: false, hide: false, focus: true, bare: false };
+const DEFAULTS: Settings = { inspection: false, holdMs: 300, splits: false, hide: false, focus: true, bare: false,
+                            crossHint: false };
 const INSPECTION = 15000, INSPECTION_DNF = 17000;
 
 const local = {
@@ -61,6 +63,7 @@ class Timer {
   phase: Phase = 'idle';
   scramble = '';
   preview: Snap | null = null;
+  scrambleCrosses: Analysis | null = null;
   liveSplits: number[] = [];
   openSolve: string | null = null;
   private nextScramble: Promise<string> | null = null;
@@ -76,6 +79,7 @@ class Timer {
     this.settings = { ...this.settings, [k]: v };
     local.set('timer.settings', JSON.stringify(this.settings));
     this.notify();
+    if (k === 'crossHint' && v) this.loadCrossHint();
   }
   setProfile(p: Partial<Profile>) {
     this.profile = { ...this.profile, ...p };
@@ -236,12 +240,24 @@ class Timer {
     this.nextScramble = null;
     this.scramble = '';
     this.preview = null;
+    this.scrambleCrosses = null;
     this.notify();
     this.scramble = await next;
     this.notify();
     this.nextScramble = this.fetchScramble();
     const p = await api<Snap>('preview', { scramble: this.scramble });
     this.preview = p;
+    this.notify();
+    this.loadCrossHint();
+  }
+  // The six optimal crosses for the scramble on show, fetched only while the hint is on.
+  // A newer scramble may arrive first, and its result must not be overwritten
+  private async loadCrossHint() {
+    const scramble = this.scramble;
+    if (!this.settings.crossHint || !scramble || this.scrambleCrosses) return;
+    const a = await api<Analysis & { error?: string }>('analyze', { scramble });
+    if (a.error || scramble !== this.scramble) return;
+    this.scrambleCrosses = a;
     this.notify();
   }
 

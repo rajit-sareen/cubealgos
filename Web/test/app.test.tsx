@@ -3,6 +3,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { App } from '../src/App';
 import { sim } from '../src/sim';
 import { timer } from '../src/timer/timer';
+import { api } from '../src/engine';
+import { crossLook } from '../src/timer/insights';
+import type { Analysis } from '../src/timer/db';
 
 // The whole page over the real engine, driven by clicks and keys
 let root: Root;
@@ -174,6 +177,30 @@ it('shares a link that opens the same solve elsewhere', async () => {
   await vi.waitFor(() => expect(text('#seq .g')).toContain('blue cross'));
   expect(sim.scrambleMoves).toEqual(scramble);
   expect(sim.method).toBe(method);
+});
+
+it('hints the optimal cross under the scramble, and hides it while solving', async () => {
+  await go('#/', '#main.timer');
+  expect($('.xhint')).toBeNull();
+  button('Cross hint').click();
+  await vi.waitFor(() => expect($('.xhint')).not.toBeNull());
+  const a = await api<Analysis>('analyze', { scramble: timer.scramble });
+  const color = crossLook(a, timer.crossColor()).prefColor;
+  const want = a.crosses.find(c => c.color === color)!;
+  expect(text('.xhint .xc')).toBe(`${color} cross · ${want.moves.length}`);
+  expect(text('.xhint .xm')).toBe([want.rotation, ...want.moves].filter(Boolean).join(' ') || 'solved');
+
+  key('keydown', 'Space', ' ');
+  key('keyup', 'Space', ' ');
+  await vi.waitFor(() => expect(timer.phase).toBe('running'));
+  expect($('.xhint')).toBeNull();
+  key('keydown', 'Space', ' ');
+  key('keyup', 'Space', ' ');
+  // The next scramble gets its own hint
+  const before = timer.scramble;
+  await vi.waitFor(() => { expect(timer.scramble).not.toBe(before); expect($('.xhint')).not.toBeNull(); });
+  button('Cross hint').click();
+  await vi.waitFor(() => expect($('.xhint')).toBeNull());
 });
 
 it('opens every page', async () => {

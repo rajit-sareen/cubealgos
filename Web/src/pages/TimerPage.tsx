@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { timer, useTimer } from '../timer/timer';
 import { fmt, fmtSolve, methodOf, stageTimes } from '../timer/stats';
-import { METHOD_STAGES, profileName } from '../timer/profile';
+import { HAS_CROSS, METHOD_STAGES, profileName } from '../timer/profile';
+import { crossLook } from '../timer/insights';
 import { Net } from '../components/Net';
 import { openScramble, readScramble } from '../share';
 
@@ -137,12 +138,30 @@ export function TimerPage() {
         {t.preview && (
           <div className="netbox" aria-label="Scramble preview">
             <Net s={t.preview} />
+            <CrossHint />
           </div>
         )}
       </section>
       {!t.settings.bare && <SolveList />}
     </main>
   </>;
+}
+
+// The optimal cross on the profile's colour, or the best of the six for a neutral
+// solver. Shown only before the solve starts, so it is something to check a plan
+// against rather than read off during inspection
+function CrossHint() {
+  const t = useTimer();
+  const a = t.scrambleCrosses;
+  if (!t.settings.crossHint || !HAS_CROSS[t.profile.method] || t.phase !== 'idle' || !a) return null;
+  const color = crossLook(a, t.crossColor()).prefColor;
+  const x = a.crosses.find(c => c.color === color)!;
+  return (
+    <div className="xhint" aria-label="Optimal cross">
+      <span className="xc">{color} cross · {x.moves.length}</span>
+      <span className="xm">{[x.rotation, ...x.moves].filter(Boolean).join(' ') || 'solved'}</span>
+    </div>
+  );
 }
 
 function Tg({ on, set, children }: { on: boolean; set: (v: boolean) => void; children: string }) {
@@ -174,6 +193,7 @@ function Settings() {
         <Tg on={s.splits} set={v => timer.setSetting('splits', v)}>Stage splits</Tg>
         <Tg on={s.hide} set={v => timer.setSetting('hide', v)}>Hide time</Tg>
         <Tg on={s.focus} set={v => timer.setSetting('focus', v)}>Fade while solving</Tg>
+        {HAS_CROSS[t.profile.method] && <Tg on={s.crossHint} set={v => timer.setSetting('crossHint', v)}>Cross hint</Tg>}
       </div>
       <label className="field">Hold
         <select value={s.holdMs} onChange={e => timer.setSetting('holdMs', +e.target.value)}>

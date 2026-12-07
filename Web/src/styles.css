@@ -239,6 +239,9 @@ table.data.stats td { font-weight: 700; }
 .quick button { padding: 4px 12px; font-size: 12px; }
 .netbox { position: absolute; right: 12px; bottom: 12px; border: var(--bar); background: var(--paper); padding: 8px 10px 10px; }
 .netbox .lbl { margin-bottom: 6px; }
+.xhint { margin-top: 8px; max-width: 150px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.xhint .xc { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--grey); }
+.xhint .xm { font-weight: 700; line-height: 1.4; }
 @media (max-width: 860px) { .netbox { transform: scale(.8); transform-origin: bottom right; } }
 .net { display: grid; grid-template-columns: repeat(12, var(--t)); grid-template-rows: repeat(9, var(--t)); gap: 1px; }
 .net i { border: 1px solid var(--cube); background-color: #fff; background-image: var(--p); image-rendering: pixelated; }
