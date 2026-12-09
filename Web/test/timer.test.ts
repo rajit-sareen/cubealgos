@@ -3,6 +3,7 @@ import type { Analysis, Solve } from '../src/timer/db';
 import { DNF, averageOf, fmt, fmtSolve, result, sessionStats, stageTimes } from '../src/timer/stats';
 import { crossLook, stageSummary } from '../src/timer/insights';
 import { LEVELS, levelOf, profileName } from '../src/timer/profile';
+import { readCsTimer, writeCsTimer } from '../src/timer/cstimer';
 import { timer } from '../src/timer/timer';
 import * as db from '../src/timer/db';
 import { simMethod } from '../src/timer/profile';
@@ -70,6 +71,28 @@ it('names every profile level, and Roux outside them', () => {
   for (const l of LEVELS) expect(levelOf({ ...l.profile, cross: null })).toBe(l);
   expect(levelOf({ method: 'roux', oll: 'full', pll: 'full', cross: null })).toBeNull();
   expect(profileName({ method: 'cfop', oll: 'full', pll: '2-look', cross: null })).toBe('CFOP full OLL, 2-look PLL');
+});
+
+it('writes a csTimer export that reads back the same', () => {
+  const sessions = [{ id: 'a', name: 'Main', created: 0 }, { id: 'b', name: 'OH (csTimer)', created: 1 },
+                    { id: 'empty', name: 'Empty', created: 2 }];
+  const solves = [
+    solve(12000, { session: 'a', date: 1700000100000, scramble: "R U2 F'" }),
+    solve(9000, { session: 'a', date: 1700000000000, penalty: '+2', splits: [1000, 5000, 7000] }),
+    solve(20000, { session: 'b', date: 1700000200000, penalty: 'dnf' }),
+  ];
+  const file = JSON.parse(writeCsTimer(sessions, solves));
+  // Oldest first, phases last end first, penalties as csTimer numbers
+  expect(file.session1).toEqual([[[2000, 9000, 7000, 5000, 1000], 'R U', '', 1700000000],
+                                 [[0, 12000], "R U2 F'", '', 1700000100]]);
+  expect(file.session3).toBeUndefined();
+  expect(JSON.parse(file.properties.sessionData)[2].name).toBe('OH');
+
+  const back = readCsTimer(file);
+  expect(back.skipped).toBe(0);
+  expect(back.sessions.map(s => s.name)).toEqual(['Main (csTimer)', 'OH (csTimer)']);
+  expect(back.solves.map(s => [s.time, s.penalty, s.scramble, s.date, s.splits]))
+    .toEqual([solves[1], solves[0], solves[2]].map(s => [s.time, s.penalty, s.scramble, s.date, s.splits]));
 });
 
 describe('timer', () => {

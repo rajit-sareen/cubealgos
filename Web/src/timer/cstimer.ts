@@ -60,3 +60,26 @@ export function readCsTimer(data: Record<string, unknown>) {
   }
   return { sessions, solves, skipped };
 }
+
+// Sessions and solves written the way csTimer exports them, for its Import Data
+//
+// Each session becomes sessionN in order, its solves oldest first. Splits are written
+// as four phases, last end first, so csTimer shows the stage splits too. A name this
+// importer gave keeps no " (csTimer)" suffix, or a round trip would stack them
+const CS_PENALTY: Record<Penalty, number> = { ok: 0, '+2': 2000, dnf: -1 };
+
+export function writeCsTimer(sessions: Session[], solves: Solve[]) {
+  const out: Record<string, unknown> = {};
+  const names: Record<number, { name: string; opt: { scrType: string }; rank: number }> = {};
+  const live = sessions.filter(x => solves.some(s => s.session === x.id));
+  live.forEach((x, i) => {
+    const n = i + 1;
+    names[n] = { name: x.name.replace(/ \(csTimer\)$/, ''), opt: { scrType: '333' }, rank: n };
+    out['session' + n] = solves.filter(s => s.session === x.id).sort((a, b) => a.date - b.date).map(s => [
+      [CS_PENALTY[s.penalty], s.time, ...(s.splits ? [...s.splits].reverse() : [])],
+      s.scramble, '', Math.round(s.date / 1000),
+    ]);
+  });
+  out.properties = { sessionN: live.length, sessionData: JSON.stringify(names) };
+  return JSON.stringify(out);
+}

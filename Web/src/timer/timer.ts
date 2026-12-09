@@ -5,7 +5,7 @@ import * as db from './db';
 import type { Analysis, Penalty, Session, Solve } from './db';
 import { fmt, fmtSolve, sessionStats, type SessionStats } from './stats';
 import { DEFAULT_PROFILE, type Profile } from './profile';
-import { isCsTimer, readCsTimer } from './cstimer';
+import { isCsTimer, readCsTimer, writeCsTimer } from './cstimer';
 
 export type Phase = 'idle' | 'inspect' | 'holding' | 'ready' | 'running';
 export const CROSS_COLORS = ['white', 'yellow', 'green', 'blue', 'red', 'orange', 'neutral'] as const;
@@ -209,6 +209,9 @@ class Timer {
     const solves = await db.allSolves();
     return JSON.stringify({ format: 'cubealgos-timer', version: 1, sessions: this.sessions,
       solves: solves.map(withoutAnalysis) }, null, 1);
+  }
+  async exportCsTimer() {
+    return writeCsTimer(this.sessions, (await db.allSolves()).map(withoutAnalysis));
   }
   // A cubealgos or a csTimer export. Imported solves keep their ids, so importing the
   // same file twice adds nothing. skipped counts csTimer sessions of other puzzles

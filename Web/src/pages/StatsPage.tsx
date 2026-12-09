@@ -87,6 +87,8 @@ export function StatsPage() {
       <span className="tb-info">{n} solves{busy ? ` · analysing ${t.analyzing.done}/${t.analyzing.total}` : ''}{msg && ` · ${msg}`}</span>
       <span className="sbtns">
         <button onClick={async () => download('cubealgos-solves.json', await timer.exportAll())}>Export</button>
+        <button onClick={async () => download('cstimer-solves.txt', await timer.exportCsTimer())}
+                title="For csTimer's Import Data">Export csTimer</button>
         <button onClick={() => file.current?.click()} title="A cubealgos or csTimer export">Import</button>
         <input ref={file} type="file" accept=".json,.txt,application/json,text/plain" hidden
                onChange={e => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ''; }} />
