@@ -190,6 +190,7 @@ function Settings() {
       <summary>Settings</summary>
       <div className="opts">
         <Tg on={s.inspection} set={v => timer.setSetting('inspection', v)}>Inspection</Tg>
+        {s.inspection && <Tg on={s.voice} set={v => timer.setSetting('voice', v)}>8 s / 12 s calls</Tg>}
         <Tg on={s.splits} set={v => timer.setSetting('splits', v)}>Stage splits</Tg>
         <Tg on={s.hide} set={v => timer.setSetting('hide', v)}>Hide time</Tg>
         <Tg on={s.focus} set={v => timer.setSetting('focus', v)}>Fade while solving</Tg>

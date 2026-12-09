@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Analysis, Solve } from '../src/timer/db';
 import { DNF, averageOf, fmt, fmtSolve, result, sessionStats, stageTimes } from '../src/timer/stats';
 import { crossLook, stageSummary } from '../src/timer/insights';
@@ -158,5 +158,39 @@ describe('timer', () => {
     expect(timer.phase).toBe('idle');
     expect(timer.last()!.splits).toHaveLength(3);
     expect(timer.last()!.method).toBe('cfop');
+  });
+
+  it('calls 8 and 12 seconds once each during inspection, only when asked', async () => {
+    const said: string[] = [];
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    vi.stubGlobal('speechSynthesis', { speak: (u: { text: string }) => said.push(u.text) });
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const inspect = (to: number[]) => {
+      timer.down('Space'); timer.up('Space');
+      expect(timer.phase).toBe('inspect');
+      for (const t of to) { now += t; timer.tick(); }
+      timer.cancel();
+    };
+    // The last test stopped the clock on J without letting it go
+    timer.up('KeyJ');
+    await expect.poll(() => timer.scramble).not.toBe('');
+    try {
+      timer.setSetting('inspection', true);
+      inspect([8000, 1000]);
+      expect(said).toEqual([]);
+
+      timer.setSetting('voice', true);
+      inspect([7999, 1, 1000, 3000, 1000]);
+      expect(said).toEqual(['Eight seconds', 'Twelve seconds']);
+      // A new inspection calls again, and a late frame gives only the latest call
+      inspect([12000]);
+      expect(said).toEqual(['Eight seconds', 'Twelve seconds', 'Twelve seconds']);
+    } finally {
+      clock.mockRestore();
+      vi.unstubAllGlobals();
+      timer.setSetting('voice', false);
+      timer.setSetting('inspection', false);
+    }
   });
 });

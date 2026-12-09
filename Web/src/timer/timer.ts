@@ -19,10 +19,16 @@ export interface Settings {
   focus: boolean;        // Panels Fade While Solving
   bare: boolean;         // Focus Mode: Clock and Scramble Only
   crossHint: boolean;    // Optimal Cross Under the Scramble
+  voice: boolean;        // Judge's 8 and 12 Second Calls
 }
 const DEFAULTS: Settings = { inspection: false, holdMs: 300, splits: false, hide: false, focus: true, bare: false,
-                            crossHint: false };
+                            crossHint: false, voice: false };
 const INSPECTION = 15000, INSPECTION_DNF = 17000;
+const CALLS = [[8000, 'Eight seconds'], [12000, 'Twelve seconds']] as const;  // WCA Judge Calls
+
+function say(text: string) {
+  try { speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch { /* No Speech API */ }
+}
 
 const local = {
   get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -73,6 +79,7 @@ class Timer {
   private holdStart = 0;
   private inspectStart = 0;
   private inspectPenalty: Penalty = 'ok';
+  private callsMade = 0;
   private runStart = 0;
 
   setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
@@ -293,6 +300,7 @@ class Timer {
     if (this.armInspect) {
       this.armInspect = false;
       this.inspectStart = performance.now();
+      this.callsMade = 0;
       this.phase = 'inspect';
       this.notify();
       return;
@@ -343,6 +351,15 @@ class Timer {
 
   // Readouts
   tick() {
+    // The calls carry on while the clock is held, as inspection has not ended yet
+    const inspecting = this.phase === 'inspect'
+      || (this.holdFrom === 'inspect' && (this.phase === 'holding' || this.phase === 'ready'));
+    if (inspecting) {
+      // A late frame, as in a background tab, skips a call already past for the latest
+      const used = performance.now() - this.inspectStart, before = this.callsMade;
+      while (this.callsMade < CALLS.length && used >= CALLS[this.callsMade][0]) this.callsMade++;
+      if (this.callsMade > before && this.settings.voice) say(CALLS[this.callsMade - 1][1]);
+    }
     if (this.phase === 'holding' && performance.now() - this.holdStart >= this.settings.holdMs) {
       this.phase = 'ready';
       this.notify();
